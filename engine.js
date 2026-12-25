@@ -124,7 +124,7 @@
   function notes(buf, off, sr, tune = 0) {
     let e = 0; const end = Math.min(buf.length, off + N);
     for (let i = off; i < end; i++) e += buf[i] * buf[i];
-    const rms = Math.sqrt(e / N); if (rms < .004) return { rms, notes: [] };
+    const rms = Math.sqrt(e / N); if (rms < .00012) return { rms, notes: [] };
     const mag = spectrum(buf, off), top = HI + 46, A = new Float32Array(top);
     for (let m = LO; m < top; m++) {
       const f = 440 * 2 ** ((m - 69 + tune) / 12) * N / sr; if (f * 1.03 > mag.length - 2) break;
@@ -133,6 +133,11 @@
       for (let i = a; i <= b; i++) if (mag[i] >= mag[i - 1] && mag[i] >= mag[i + 1] && mag[i] > v) v = mag[i];
       A[m] = v;
     }
+    // Silence is judged by whether tones stand out from the background, not by loudness,
+    // because phone microphones record very quietly.
+    const lo = Math.round(70 * N / sr), band = mag.slice(lo, Math.round(2500 * N / sr)).sort(), mid = band[band.length >> 1];
+    let pk = 0; for (const v of A) if (v > pk) pk = v;
+    if (pk < mid * 9) return { rms, notes: [], mag };
     // Explain the whole spectrum at once as a mix of strings, each a fundamental with fading
     // overtones (non-negative least squares). Overtones are then not mistaken for extra notes.
     let mx = 0; for (const v of A) if (v > mx) mx = v;
@@ -180,6 +185,33 @@
       out.push({ root: tp.root, q: tp.q, bass, t: t ? t * hop / sr + N / sr * .5 : 0 });
     }
     return out;
+  }
+
+  // Live listening. Feed it one frame at a time; it answers with the notes heard now and, once
+  // a chord has settled, what to do: 'new' chord, or 'fix' the reading of the one still ringing.
+  function Live() {
+    let acc = null, frames = 0, last = '', run = 0, out = null, prev = 0, quiet = 0, tx = 0, ty = 0;
+    return (buf, sr, rootless) => {
+      const f = notes(buf, 0, sr, tuneOf(tx, ty)), res = { rms: f.rms, heard: [] };
+      if (!f.notes.length) { if (++quiet > 3) { acc = null; frames = run = 0; last = ''; out = null; prev = 0; } return res; }
+      quiet = 0; const v = tuningVector(f.mag, sr), nm = Math.hypot(v[0], v[1]) || 1; tx = tx * .95 + v[0] / nm; ty = ty * .95 + v[1] / nm;
+      const c = toChroma(f.notes); res.heard = f.notes.map(n => n.midi);
+      // a clear rise in level is a new strum
+      if (prev && f.rms > prev * 1.35) { acc = null; frames = run = 0; last = ''; if (out) out.old = true; }
+      prev = prev && f.rms < prev ? prev * .8 + f.rms * .2 : f.rms;
+      const s = scoreAll(c.chroma, c.bass, rootless);
+      if (!acc) acc = s; else for (let i = 0; i < s.length; i++) acc[i] = acc[i] * .75 + s[i];
+      frames++; if (c.chroma.filter(x => x > .3).length < 3) { run = 0; return res; }
+      let b = 0; for (let i = 1; i < acc.length; i++) if (acc[i] > acc[b]) b = i;
+      const id = TPL[b].root + TPL[b].q; run = id === last ? run + 1 : 1; last = id;
+      const w = (1 - .75 ** Math.min(frames, 30)) / .25; if (acc[b] / w < .9) return res;
+      const same = out && out.root === TPL[b].root;
+      if (out && out.id === id) { if (run >= 3) out.old = false; return res; }
+      if (run < (out && !out.old ? 6 : 4)) return res;
+      const seen = new Set(), list = [];
+      for (const k of [...acc.keys()].sort((x, y) => acc[y] - acc[x])) { const t = TPL[k]; if (seen.has(t.root)) continue; seen.add(t.root); list.push({ root: t.root, q: t.q, bass: c.bass }); if (list.length === 4) break; }
+      res.type = same && !out.old ? 'fix' : 'new'; res.list = list; out = { id, root: TPL[b].root, old: false }; return res;
+    };
   }
 
   /* ---------- names ---------- */
@@ -387,6 +419,6 @@
     for (const g of grips(c)) { const v = g.cost + Math.abs(g.pos - pp) * (prev ? .55 : .3) + (pt ? Math.abs(g.top - pt) * .22 : 0); if (v < bc) { bc = v; best = g; } }
     return best ? best.frets.slice() : [-1, -1, -1, -1, -1, -1];
   }
-  const E = { P, OPEN, grips, grip, midi, tuningVector, tuneOf, tuning, Q, N, fam, pcs, pc, name, keyName, roman, parse, findKey, suggest, voice, identify, fromNotes, notes, toChroma, transcribe };
+  const E = { Live, P, OPEN, grips, grip, midi, tuningVector, tuneOf, tuning, Q, N, fam, pcs, pc, name, keyName, roman, parse, findKey, suggest, voice, identify, fromNotes, notes, toChroma, transcribe };
   g.Jazz = E; if (typeof module !== 'undefined') module.exports = E;
 })(typeof self !== 'undefined' ? self : globalThis);

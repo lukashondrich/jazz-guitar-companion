@@ -29,9 +29,17 @@ label.file input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;p
 <section class="band top">
  <div class="row head"><h1>Jazz guitar companion</h1><label>Key <select id="key"></select></label></div>
  <div class="now"><div id="chord" aria-live="polite"></div><p id="role"></p><div id="alts" class="row"></div></div>
- <div class="row"><button id="mic" class="solid">Listen</button><button id="cam">Record video</button><label class="file">Open audio or video<input id="file" type="file" accept="audio/*,video/*"></label></div>
+ <div class="row"><button id="mic" class="solid">Listen</button><button id="cam">Record video</button><label class="file">Open audio or video<input id="file" type="file" accept="audio/*,video/*"></label><button id="calib">Calibrate</button></div>
  <div id="level" hidden><i></i></div><p id="msg" role="status">Or tap a grip on the fretboard below.</p>
 </section>
+<style>
+#cal{background:var(--pink)}#cal .big{font-size:64px;line-height:1.05;font-weight:900;font-stretch:80%}#calg svg{width:190px}#cals{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;margin:14px 0}
+#calb{display:flex;gap:4px;margin:14px 0}#calb i{flex:1;height:10px;background:var(--bg)}#calb .y{background:var(--ink)}#calb .c{background:var(--blue)}#calr table{border-collapse:collapse;margin:12px 0}#calr td,#calr th{padding:5px 18px 5px 0;text-align:left}
+</style>
+<section class="band" id="cal" hidden><div class="row head"><h2>Calibrate to your guitar</h2><button id="calx">Close</button></div>
+ <div id="calb"></div><div id="cals"><div id="calg"></div><div><div class="big" id="caln"></div><p id="calm" role="status"></p></div></div>
+ <div class="row" id="calc"><button id="calkeep" hidden>Keep it anyway</button><button id="calskip">Skip</button><button id="calback">Redo last</button></div>
+ <div id="calr" hidden></div></section>
 <style>
 .neck{background:#15100f;color:#fff;padding:14px 0 16px}#fb{overflow-x:auto}#fbi{position:relative;display:grid;grid-template-columns:44px repeat(15,minmax(54px,1fr));min-width:854px;background:linear-gradient(#4b2a1f,#35190f)}
 #fbi button{position:relative;border:0;border-right:3px solid #b9b2a8;border-radius:0;height:42px;min-height:0;padding:0;display:grid;place-items:center;font-size:14px;touch-action:manipulation}
@@ -61,7 +69,7 @@ label.file input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;p
 #next .add{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#15100f)}
 </style>
 <section class="band"><h2 id="nh">Play next</h2><div id="next"></div></section>
-<script src="engine.js?v=2"></script>
+<script src="engine.js?v=3"></script>
 <script>{
 const J=Jazz,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const TAG={home:'Resolves',move:'Moves on',color:'Adds colour',out:'Leaves the key'},STORE='jazz-guitar-companion';
@@ -137,7 +145,7 @@ $('key').onchange=e=>{S.key=e.target.value;draw()};
 
 /* microphone and camera: a chord counts once it has held steady for about half a second */
 function liveOff(m){if(live){clearInterval(live.iv);live.src.disconnect();if(live.rec&&live.rec.state!=='inactive')live.rec.stop();live.stream.getTracks().forEach(t=>t.stop());if(live.rec)$('vid').srcObject=null;live=null}$('mic').textContent='Listen';$('cam').textContent='Record video';$('level').hidden=true;if(m!=null)$('msg').textContent=m}
-async function listen(video){if(live)return liveOff(live.rec?'Reading the recording…':'Stopped listening.');stop();const a=audio();
+async function listen(video){calOff();$('cal').hidden=true;if(live)return liveOff(live.rec?'Reading the recording…':'Stopped listening.');stop();const a=audio();
  try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:video?{facingMode:'user'}:false});
   const src=a.createMediaStreamSource(stream),an=a.createAnalyser();an.fftSize=J.N;src.connect(an);const buf=new Float32Array(J.N);const hear=J.Live();let peak=.002;
   live={stream,src};$('level').hidden=false;$('msg').textContent='Listening. Let each chord ring for about a second.';
@@ -150,6 +158,46 @@ async function listen(video){if(live)return liveOff(live.rec?'Reading the record
   },110)}
  catch(e){liveOff(e.name==='NotFoundError'?'No microphone or camera found.':"The microphone or camera isn't available here. Allow access in the browser and try again, or record yourself and use Open audio or video.")}}
 $('mic').onclick=()=>listen(false);$('cam').onclick=()=>listen(true);
+
+/* calibration: we name the grip, you strum it, so the true notes are known */
+const CAL=STORE+'-model',L=J.LESSONS;let cal=null;
+function calSay(m){$('calm').textContent=m}
+function calDraw(){const [n,g]=L[cal.i];$('caln').textContent=n;$('calg').innerHTML=diagram(g);$('calb').innerHTML=L.map((_,i)=>`<i class="${i===cal.i?'c':cal.got[i]?'y':''}"></i>`).join('');$('calkeep').hidden=true;$('calback').hidden=!cal.i;$('calback').textContent='Redo last'}
+function calStep(d){cal.i+=d;cal.cap=null;cal.pend=null;if(cal.i>=L.length)return calDone();calDraw();calSay('Strum once and let it ring.')}
+function calOff(){if(cal){clearInterval(cal.iv);cal.stream.getTracks().forEach(t=>t.stop());cal.src.disconnect();cal=null}}
+$('calx').onclick=()=>{calOff();$('cal').hidden=true};
+$('calskip').onclick=()=>cal&&calStep(1);
+$('calback').onclick=()=>{if(cal){cal.got[cal.i-1]=null;calStep(-1)}};
+$('calkeep').onclick=()=>{if(cal?.pend){cal.got[cal.i]=cal.pend;calStep(1)}};
+$('calib').onclick=async()=>{liveOff('');stop();calOff();const a=audio();
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}),src=a.createMediaStreamSource(stream),an=a.createAnalyser();an.fftSize=J.N;src.connect(an);
+  cal={stream,src,i:0,got:[],cap:null,floor:null,rest:0,warned:-1};$('cal').hidden=false;$('calr').hidden=true;$('cals').hidden=$('calc').hidden=false;calDraw();calSay('Tune up first. Then strum this grip once and let it ring.');$('cal').scrollIntoView({behavior:'smooth'});
+  const sr=a.sampleRate,buf=new Float32Array(J.N);
+  cal.iv=setInterval(()=>{const now=performance.now();if(now<quiet)return;an.getFloatTimeDomainData(buf);
+   // loudness of the newest 90 ms, compared with what was ringing before
+   let e=0;const m=sr*.09|0;for(let i=J.N-m;i<J.N;i++)e+=buf[i]*buf[i];const v=Math.sqrt(e/m),f=cal.floor;
+   if(!cal.cap){const hit=f!==null&&now>cal.rest&&v>f*2.2&&v>.0004;cal.floor=f===null?v:v<f?v:f*.9+v*.1;if(hit){cal.cap={t:now,bufs:[]};calSay('Listening…')}return}
+   const c=cal.cap;if(now-c.t<450+c.bufs.length*260)return;c.bufs.push(buf.slice());if(c.bufs.length<4)return;
+   cal.cap=null;cal.floor=v;cal.rest=now+300;const want=J.midi(L[cal.i][1]),pc=new Set(want.map(x=>x%12));J.setModel(null);
+   let on=0,all=0,ton=0;for(const b of c.bufs){const r=J.notes(b,0,sr);if(r.notes.length)ton++;for(const n of r.notes){all+=n.s;if(pc.has(n.midi%12))on+=n.s}}J.setModel(model);
+   if(ton<3)return calSay("That was too faint or too short. Move closer and strum again.");
+   if(on/all<.55&&cal.warned!==cal.i){cal.warned=cal.i;cal.pend=c.bufs;$('calkeep').hidden=false;return calSay("That sounded different from this grip. Check your fingers and strum again, or keep it if you're sure.")}
+   cal.got[cal.i]=c.bufs;calSay('Got it.');calStep(1);if(cal)calSay('Got it. Next one: strum once and let it ring.')
+  },60)}
+ catch(e){$('msg').textContent="Calibration needs the microphone. Allow access in the browser and try again."}};
+let model=null;
+function calDone(){const sr=ac.sampleRate,got=cal.got;calOff();$('cals').hidden=$('calc').hidden=true;$('calb').innerHTML='';const R=$('calr');R.hidden=false;R.textContent='Working it out…';
+ setTimeout(()=>{const use=L.map((l,i)=>[l,got[i]]).filter(x=>x[1]);if(use.length<8){R.innerHTML='<p>I need at least 8 of the 16 chords. Tap Calibrate to try again.</p>';return}
+  let x=0,y=0;use.forEach(u=>u[1].forEach(b=>{const v=J.tuningVector(J.spectrum(b,0),sr),n=Math.hypot(...v)||1;x+=v[0]/n;y+=v[1]/n}));const tune=J.tuneOf(x,y);
+  const smp=use.map(([l,bs])=>({name:l[0],midis:J.midi(l[1]),frames:bs.map(b=>J.notes(b,0,sr,tune).A).filter(Boolean)})).filter(s=>s.frames.length),r=J.calibrate(smp);
+  if(r.model){model=r.model;J.setModel(model);try{localStorage.setItem(CAL,JSON.stringify(model))}catch{}}
+  const K={root:0},nm=c=>esc(J.name(c,K)),bad=r.rows.filter(w=>w.after.root!==w.ref.root||w.after.q!==w.ref.q),cents=Math.round(tune*100);
+  R.innerHTML=`<p style="font-size:22px;font-weight:800">${r.model?`Recognised ${r.before} of ${r.n} before, ${r.after} of ${r.n} now.`:`Recognised ${r.before} of ${r.n}. Calibration found nothing better, so the standard settings stay.`}</p><p>Your guitar is ${Math.abs(cents)<4?'in tune with A=440':Math.abs(cents)+' cents '+(cents>0?'sharp':'flat')}. ${r.model?'These settings are saved on this device.':''}</p>${bad.length?`<table><tr><th>You played</th><th>I heard</th></tr>${bad.map(w=>`<tr><td>${nm(w.ref)}</td><td>${nm(w.after)}</td></tr>`).join('')}</table>`:''}<div class="row"><button id="calcopy">Copy data for Claude</button><button id="calreset">Use standard settings</button></div>`;
+  const data='JGC1 '+JSON.stringify({sr,tune:+tune.toFixed(3),ua:navigator.userAgent.slice(0,120),model:r.model,score:[r.before,r.after,r.n],s:smp.map(s=>({n:s.name,m:s.midis,f:s.frames.slice(0,3).map(A=>{const k=Math.max(...A);return[...A].slice(38).map(v=>Math.round(v/k*999)).join(' ')})}))});
+  $('calcopy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(data);b.textContent='Copied. Paste it into the chat'}catch{const t=document.createElement('textarea');t.value=data;t.rows=5;t.style.width='100%';t.setAttribute('aria-label','Calibration data');R.append(t);t.select();b.textContent='Copy the text below'}};
+  $('calreset').onclick=e=>{model=null;J.setModel(null);try{localStorage.removeItem(CAL)}catch{}e.target.textContent='Standard settings on'};
+ },50)}
+try{const m=JSON.parse(localStorage.getItem(CAL));if(m&&J.setModel(m))model=m}catch{}
 
 /* recordings */
 let url;

@@ -99,11 +99,31 @@
   }
   const LO = 38, HI = 88; // drop D up to the 24th fret
   const P = { pow: .6, dec: .8, l1: .2, th: .3, gain: 1.3, cp: 1, bass: .3 };
-  let D0, Dk;
-  function dict() {
-    const id = P.dec; if (Dk === id) return D0; Dk = id; D0 = [];
-    for (let m = LO; m <= HI; m++) { const i = [], v = []; let q = 0; for (let h = 1; h <= 14; h++) { const k = m + Math.round(12 * Math.log2(h)), w = P.dec ** (h - 1); if (i.includes(k)) continue; i.push(k); v.push(w); q += w * w; } D0.push({ i, v, n: q }); }
-    return D0;
+  // What calibration learns: hw, how strong each overtone is; eq, how the mic and guitar colour each register.
+  const HN = 14, KN = 15, TOP = HI + 46;
+  let model = null, D0 = null;
+  const flat = () => ({ hw: Array.from({ length: HN }, (_, h) => P.dec ** h), eq: Array(KN).fill(1), th: P.th, l1: P.l1, gain: P.gain, bass: P.bass });
+  const ok = m => m && [m.hw, m.eq].every(a => Array.isArray(a) && a.every(x => x >= 0 && x < 20)) && m.hw.length === HN && m.eq.length === KN && ['th', 'l1', 'gain', 'bass'].every(k => m[k] >= 0 && m[k] < 9);
+  function setModel(m) { model = ok(m) ? m : null; D0 = null; return !!model; }
+  const eqAt = (eq, k) => { const p = Math.min(KN - 1.001, (k - LO) / (TOP - LO) * (KN - 1)), i = Math.floor(p); return eq[i] * (1 - p + i) + eq[i + 1] * (p - i); };
+  const OFF = Array.from({ length: HN }, (_, h) => Math.round(12 * Math.log2(h + 1)));
+  function dictOf(M) {
+    const D = []; for (let m = LO; m <= HI; m++) { const i = [], v = []; let q = 0; for (let h = 0; h < HN; h++) { const k = m + OFF[h]; if (i.includes(k)) continue; const w = M.hw[h] * eqAt(M.eq, k); i.push(k); v.push(w); q += w * w; } D.push({ i, v, n: q }); }
+    return D;
+  }
+  const squash = A => { let mx = 1e-12; for (const v of A) if (v > mx) mx = v; return Float32Array.from(A, v => (v / mx) ** P.pow); };
+  // Explain the whole spectrum at once as a mix of strings, each a fundamental with fading
+  // overtones (non-negative least squares). Overtones are then not mistaken for extra notes.
+  function decode(A, M, D) {
+    const n = HI - LO + 1, x = new Float32Array(n), R = squash(A);
+    for (let it = 0; it < 40; it++) for (let j = 0; j < n; j++) {
+      const d = D[j]; let g = 0; for (let h = 0; h < d.i.length; h++) g += d.v[h] * (R[d.i[h]] || 0);
+      const nx = Math.max(0, x[j] + (g - M.l1) / d.n), df = nx - x[j]; if (!df) continue;
+      x[j] = nx; for (let h = 0; h < d.i.length; h++) if (d.i[h] < TOP) R[d.i[h]] -= df * d.v[h];
+    }
+    let xm = 1e-9; for (const v of x) if (v > xm) xm = v;
+    const found = []; for (let j = 0; j < n; j++) if (x[j] > xm * M.th && A[LO + j]) found.push({ midi: LO + j, s: x[j] / xm });
+    return found;
   }
   // How far the instrument sits from A=440, in semitones (-.5 to .5), from the strongest partials.
   function tuningVector(mag, sr) {
@@ -125,7 +145,7 @@
     let e = 0; const end = Math.min(buf.length, off + N);
     for (let i = off; i < end; i++) e += buf[i] * buf[i];
     const rms = Math.sqrt(e / N); if (rms < .00012) return { rms, notes: [] };
-    const mag = spectrum(buf, off), top = HI + 46, A = new Float32Array(top);
+    const mag = spectrum(buf, off), top = TOP, A = new Float32Array(top);
     for (let m = LO; m < top; m++) {
       const f = 440 * 2 ** ((m - 69 + tune) / 12) * N / sr; if (f * 1.03 > mag.length - 2) break;
       const a = Math.max(1, Math.round(f * .9805)), b = Math.max(a, Math.round(f * 1.0198)); let v = 0;
@@ -138,22 +158,13 @@
     const lo = Math.round(70 * N / sr), band = mag.slice(lo, Math.round(2500 * N / sr)).sort(), mid = band[band.length >> 1];
     let pk = 0; for (const v of A) if (v > pk) pk = v;
     if (pk < mid * 9) return { rms, notes: [], mag };
-    // Explain the whole spectrum at once as a mix of strings, each a fundamental with fading
-    // overtones (non-negative least squares). Overtones are then not mistaken for extra notes.
-    let mx = 0; for (const v of A) if (v > mx) mx = v;
-    const Y = A.map(v => (v / mx) ** P.pow), n = HI - LO + 1, D = dict(), x = new Float32Array(n), R = Y.slice();
-    for (let it = 0; it < 40; it++) for (let j = 0; j < n; j++) {
-      const d = D[j]; let g = 0; for (let h = 0; h < d.i.length; h++) g += d.v[h] * (R[d.i[h]] || 0);
-      const nx = Math.max(0, x[j] + (g - P.l1) / d.n), df = nx - x[j]; if (!df) continue;
-      x[j] = nx; for (let h = 0; h < d.i.length; h++) if (d.i[h] < top) R[d.i[h]] -= df * d.v[h];
-    }
-    let xm = 0; for (const v of x) if (v > xm) xm = v;
-    const found = []; for (let j = 0; j < n; j++) if (x[j] > xm * P.th && A[LO + j]) found.push({ midi: LO + j, s: x[j] / xm });
-    return { rms, notes: found, mag };
+    const M = model || flat(); if (!D0) D0 = dictOf(M);
+    const found = decode(A, M, D0);
+    return { rms, notes: found, mag, A };
   }
-  function toChroma(ns) {
+  function toChroma(ns, M = model || P) {
     const c = new Float32Array(12); let bass = -1, lo = 999;
-    for (const n of ns) { c[n.midi % 12] = Math.max(c[n.midi % 12], Math.min(1, n.s ** P.cp * P.gain)); if (n.s > P.bass && n.midi < lo) { lo = n.midi; bass = n.midi % 12; } }
+    for (const n of ns) { c[n.midi % 12] = Math.max(c[n.midi % 12], Math.min(1, n.s ** P.cp * M.gain)); if (n.s > M.bass && n.midi < lo) { lo = n.midi; bass = n.midi % 12; } }
     return { chroma: c, bass };
   }
   // Whole recording: score every frame, then take the best path that does not change chord for noise.
@@ -212,6 +223,53 @@
       for (const k of [...acc.keys()].sort((x, y) => acc[y] - acc[x])) { const t = TPL[k]; if (seen.has(t.root)) continue; seen.add(t.root); list.push({ root: t.root, q: t.q, bass: c.bass }); if (list.length === 4) break; }
       res.type = same && !out.old ? 'fix' : 'new'; res.list = list; out = { id, root: TPL[b].root, old: false }; return res;
     };
+  }
+
+  /* ---------- calibration ---------- */
+  // The player strums grips we name, so the true notes are known and the mapping can be learned backwards.
+  const LESSONS = [['Em', [0, 2, 2, 0, 0, 0]], ['C', [-1, 3, 2, 0, 1, 0]], ['G', [3, 2, 0, 0, 0, 3]], ['Am', [-1, 0, 2, 2, 1, 0]], ['D', [-1, -1, 0, 2, 3, 2]], ['Am7', [5, -1, 5, 5, 5, -1]], ['D7', [-1, 5, 4, 5, 3, -1]], ['G7', [3, -1, 3, 4, 3, -1]], ['Cmaj7', [-1, 3, 5, 4, 5, -1]], ['Dm7', [-1, 5, 7, 5, 6, 5]], ['Bm7♭5', [-1, 2, 3, 2, 3, -1]], ['F♯dim7', [2, -1, 1, 2, 1, -1]], ['C9', [-1, 3, 2, 3, 3, -1]], ['G13', [3, -1, 3, 4, 5, -1]], ['Dm9', [-1, 5, 3, 5, 5, -1]], ['Fmaj7', [-1, 8, 10, 9, 10, 8]]];
+  // samples: [{ midis, frames: [A, ...] }]
+  const C = { it: 40, lh: 1, le: .1, sm: .3, ph: 1, first: 12 };
+  function learn(samples) {
+    const M = flat(), w0 = M.hw.slice(), obs = [];
+    for (const s of samples) for (const A of s.frames) obs.push({ Y: squash(A), m: s.midis, x: s.midis.map(() => .5) });
+    for (let it = 0; it < C.it; it++) {
+      const hn = w0.map(() => 0), hd = w0.map(() => 0), en = Array(KN).fill(0), ed = Array(KN).fill(0), g = Float32Array.from({ length: TOP }, (_, k) => k < LO ? 1 : eqAt(M.eq, k));
+      for (const o of obs) {
+        const pr = new Float32Array(TOP), each = (j, f) => { for (let h = 0; h < HN; h++) { const k = o.m[j] + OFF[h]; if (k < TOP) f(h, k, M.hw[h] * g[k]); } };
+        o.m.forEach((_, j) => each(j, (h, k, w) => pr[k] += o.x[j] * w));
+        for (let q = 0; q < 6; q++) o.m.forEach((_, j) => { let a = 0, b = 1e-6; each(j, (h, k, w) => { a += w * (o.Y[k] - pr[k]); b += w * w; }); const nx = Math.max(.02, o.x[j] + a / b), d = nx - o.x[j]; o.x[j] = nx; each(j, (h, k, w) => pr[k] += d * w); });
+        o.m.forEach((_, j) => each(j, (h, k, w) => { const c = o.x[j] * g[k]; hn[h] += c * (o.Y[k] - pr[k] + c * M.hw[h]); hd[h] += c * c; }));
+        for (let k = LO; k < TOP; k++) if (pr[k] > .01) { const p = Math.min(KN - 1.001, (k - LO) / (TOP - LO) * (KN - 1)), i = Math.floor(p), b = pr[k] / g[k]; for (const [q, u] of [[i, 1 - p + i], [i + 1, p - i]]) { en[q] += u * b * o.Y[k]; ed[q] += u * b * b; } }
+      }
+      const L = obs.length * C.lh, Le = obs.length * C.le, Ls = obs.length * C.sm;
+      if (it >= C.first) for (let h = 0; h < HN; h++) M.hw[h] = Math.min(3, Math.max(.01, (hn[h] + L * w0[h]) / (hd[h] + L)));
+      const f = M.hw[0]; M.hw = M.hw.map(v => v / f);
+      // each register is pulled towards its neighbours, so one odd string cannot bend the curve
+      for (let z = 0; z < 4; z++) for (let q = 0; q < KN; q++) { const nb = [M.eq[q - 1], M.eq[q + 1]].filter(v => v !== undefined); M.eq[q] = Math.min(6, Math.max(.05, (en[q] + Le + Ls * nb.reduce((a, b) => a + b)) / (ed[q] + Le + Ls * nb.length))); }
+      const mean = M.eq.reduce((a, b) => a + b) / KN; M.eq = M.eq.map(v => v / mean);
+    }
+    return M;
+  }
+  function judge(frames, M, D, ref) {
+    const acc = new Float32Array(TPL.length);
+    for (const A of frames) { const c = toChroma(decode(A, M, D), M), s = scoreAll(c.chroma, c.bass, false); for (let i = 0; i < s.length; i++) acc[i] += s[i] / frames.length; }
+    let b = 0, right = -9, other = -9; for (let i = 0; i < acc.length; i++) { if (acc[i] > acc[b]) b = i; if (TPL[i].root === ref.root && TPL[i].q === ref.q) right = acc[i]; else if (acc[i] > other) other = acc[i]; }
+    return { hit: TPL[b].root === ref.root && TPL[b].q === ref.q, got: TPL[b], margin: Math.max(-1.5, Math.min(1, right - other)) };
+  }
+  // Every chord is judged by a model that never heard that chord, so the score is honest.
+  function calibrate(samples) {
+    const refs = samples.map(s => fromNotes(s.midis)[0]), base = flat(), D = dictOf(base);
+    const before = samples.map((s, i) => judge(s.frames, base, D, refs[i]));
+    const folds = samples.map((_, i) => learn(samples.filter((_, j) => j !== i))), fd = folds.map(dictOf);
+    const val = (js, pen) => js.reduce((a, j) => a + (j.hit ? 1 : 0) + .5 * j.margin, 0) - pen;
+    let best = null;
+    for (const th of [.15, .22, .3, .38]) for (const l1 of [.05, .2, .4]) for (const gain of [1, 1.3, 1.7]) {
+      const o = { th, l1, gain }, js = samples.map((s, i) => judge(s.frames, { ...folds[i], ...o }, fd[i], refs[i]));
+      const v = val(js, C.ph * (Math.abs(Math.log2(th / P.th)) * 2 + (l1 !== P.l1) + Math.abs(gain - P.gain) * 2)); if (!best || v > best.v) best = { v, o, js };
+    }
+    const hits = a => a.filter(j => j.hit).length, better = best.v > val(before, 0) + .1;
+    return { model: better ? { ...learn(samples), ...best.o } : null, before: hits(before), after: better ? hits(best.js) : hits(before), n: samples.length, rows: samples.map((s, i) => ({ ref: refs[i], before: before[i].got, after: (better ? best.js : before)[i].got })) };
   }
 
   /* ---------- names ---------- */
@@ -419,6 +477,6 @@
     for (const g of grips(c)) { const v = g.cost + Math.abs(g.pos - pp) * (prev ? .55 : .3) + (pt ? Math.abs(g.top - pt) * .22 : 0); if (v < bc) { bc = v; best = g; } }
     return best ? best.frets.slice() : [-1, -1, -1, -1, -1, -1];
   }
-  const E = { Live, P, OPEN, grips, grip, midi, tuningVector, tuneOf, tuning, Q, N, fam, pcs, pc, name, keyName, roman, parse, findKey, suggest, voice, identify, fromNotes, notes, toChroma, transcribe };
+  const E = { C, LESSONS, calibrate, setModel, spectrum, Live, P, OPEN, grips, grip, midi, tuningVector, tuneOf, tuning, Q, N, fam, pcs, pc, name, keyName, roman, parse, findKey, suggest, voice, identify, fromNotes, notes, toChroma, transcribe };
   g.Jazz = E; if (typeof module !== 'undefined') module.exports = E;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jazz guitar companion</title>
+<meta name="claude:search" content="A jazz practice tool that names the chords you play and suggests what to play next. Listen by microphone, open an audio or video recording, tap a guitar fretboard or type chord symbols. Shows Roman numerals, the key, playable guitar grips and reasons for each suggestion, in a bold red record-sleeve look. Also: chord recognizer, reharmonization helper, ii-V-I trainer.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#f2553a"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<style>
+:root{color-scheme:light dark;--red:light-dark(#f2553a,#c73a22);--ink:light-dark(#15100f,#fff3ee);--on:light-dark(#15100f,#fff6f2);--bg:light-dark(#fff,#17100f);--pink:light-dark(#ffe0d8,#38201b);--blue:light-dark(#1f35e0,#9fb0ff);--dim:light-dark(#62524e,#c9b0a9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h2{font-size:26px;line-height:1.1;font-weight:800}
+button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:4px;border:2px solid currentColor;background:none;color:inherit;padding:6px 14px}
+button{font-weight:700;cursor:pointer}select option{color:#15100f;background:#fff}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}[hidden]{display:none!important}
+.band{padding:22px max(16px,calc((100% - 1160px)/2))}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{background:var(--red);color:var(--on)}.head{justify-content:space-between}h1{font-size:18px;font-weight:700}
+.now{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:22px 0 18px}
+#chord{font-size:clamp(60px,17vw,168px);line-height:1;font-weight:900;font-stretch:80%;letter-spacing:-.03em;min-height:1em;overflow-wrap:anywhere}
+#role{font-size:20px;font-weight:600;min-height:30px}#alts{min-height:44px;margin-top:6px}#alts button{padding:4px 12px;border-width:1px;font-weight:600}
+.solid{background:var(--on);color:var(--red);border-color:var(--on)}:root .solid{color:light-dark(#fff,#8c2210)}
+label.file{display:inline-flex;align-items:center;min-height:44px;border:2px solid;border-radius:4px;padding:6px 14px;font-weight:700;cursor:pointer}label.file:focus-within{outline:3px solid var(--blue)}
+label.file input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+#msg{min-height:24px;margin-top:10px;font-size:15px}
+#level{height:6px;background:color-mix(in srgb,var(--on) 25%,transparent);margin-top:10px}#level i{display:block;height:100%;width:0;background:var(--on)}
+</style>
+<section class="band top">
+ <div class="row head"><h1>Jazz guitar companion</h1><label>Key <select id="key"></select></label></div>
+ <div class="now"><div id="chord" aria-live="polite"></div><p id="role"></p><div id="alts" class="row"></div></div>
+ <div class="row"><button id="mic" class="solid">Listen</button><button id="cam">Record video</button><label class="file">Open audio or video<input id="file" type="file" accept="audio/*,video/*"></label></div>
+ <div id="level" hidden><i></i></div><p id="msg" role="status">Or tap a grip on the fretboard below.</p>
+</section>
+<style>
+.neck{background:#15100f;color:#fff;padding:14px 0 16px}#fb{overflow-x:auto}#fbi{position:relative;display:grid;grid-template-columns:44px repeat(15,minmax(54px,1fr));min-width:854px;background:linear-gradient(#4b2a1f,#35190f)}
+#fbi button{position:relative;border:0;border-right:3px solid #b9b2a8;border-radius:0;height:42px;min-height:0;padding:0;display:grid;place-items:center;font-size:14px;touch-action:manipulation}
+#fbi .o{border-right:7px solid #f3ead9;background:#15100f}#fbi button::before{content:"";position:absolute;left:0;right:0;top:50%;height:var(--g);background:#d9cdb8;transform:translateY(-50%)}
+#fbi i{position:relative;font-style:normal;min-width:32px;height:32px;border-radius:16px;display:grid;place-items:center;background:#f2553a;color:#15100f;font-weight:800}#fbi .pre i{background:#7d8dff}#fbi .mute i{background:none;color:#fff}
+#fbi u{text-decoration:none;text-align:center;font-size:13px;background:#15100f;color:#d9cdb8;padding-top:4px}#fbi u.dot{font-weight:800;color:#fff}
+.neck .row{padding:12px 16px 0}.neck button{border-color:#fff}
+</style>
+<section class="neck" aria-label="Fretboard, high E string on top">
+ <div id="fb"><div id="fbi"></div></div>
+ <div class="row"><button id="addheld">Add this chord</button><button id="clearheld">Clear</button><button id="grip">Other grip</button><label class="row" style="gap:8px;padding:0"><input type="checkbox" id="rootless" style="width:22px;min-height:22px;accent-color:#f2553a"> A bassist plays the root</label></div>
+</section>
+<section class="band" id="media" hidden style="background:#15100f;color:#fff;padding-top:0"><video id="vid" controls playsinline style="width:100%;max-height:46vh;background:#000"></video></section>
+<style>
+.prog{background:var(--pink)}#chips{margin:14px 0;gap:8px}#chips button{display:grid;text-align:left;line-height:1.2;padding:8px 14px;border-color:transparent;background:var(--bg);font-size:20px;font-weight:800}
+#chips small{font-size:13px;font-weight:500;color:var(--dim)}#chips .sel{border-color:var(--blue)}form{display:flex;gap:10px;margin-top:12px}form input{flex:1;background:var(--bg)}
+</style>
+<section class="band prog"><div class="row head"><h2>Your progression</h2><span id="sample">Example</span></div>
+ <div id="chips" class="row"></div>
+ <div class="row"><button id="play">Play</button><button id="undo">Undo</button><button id="clear">Clear</button><button id="copy">Copy</button></div>
+ <form id="form"><input id="txt" aria-label="Type chords" placeholder="Type chords: Dm7 G7 Cmaj7" autocomplete="off" autocapitalize="off" spellcheck="false"><button>Add</button></form>
+</section>
+<style>
+#next{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:0 36px;margin-top:12px}
+#next article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:16px 0;border-top:2px solid var(--ink)}
+#next b{font-size:32px;line-height:1.1;font-weight:900;font-stretch:85%}#next p{grid-column:1/-1}#next .g{display:flex;gap:14px;align-items:center;grid-column:1/-1;margin-top:6px}#next svg{width:92px;flex:none}#next p{flex:1}#next .t{color:var(--dim);font-size:15px}#next .row{grid-row:1/3;grid-column:2;flex-wrap:nowrap;align-self:start}
+#next .add{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#15100f)}
+</style>
+<section class="band"><h2 id="nh">Play next</h2><div id="next"></div></section>
+<script src="engine.js"></script>
+<script>{
+const J=Jazz,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const TAG={home:'Resolves',move:'Moves on',color:'Adds colour',out:'Leaves the key'},STORE='jazz-guitar-companion';
+const NONE=()=>[-1,-1,-1,-1,-1,-1];
+let S={prog:'Dm7 G7'.split(' ').map(J.parse),key:'auto',rootless:false,sample:true},sel=-1,held=NONE(),shown=NONE(),pre=false,alts=[],live=null;
+const valid=d=>d&&Array.isArray(d.prog)&&d.prog.every(c=>c&&J.Q[c.q]&&c.root>=0&&c.root<12);
+const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(S))}catch{}};
+const cur=()=>sel<0?S.prog.length-1:sel;
+const upto=()=>S.prog.slice(0,cur()+1);
+const key=()=>S.key==='auto'?J.findKey(S.key==='auto'&&sel>=0?S.prog.slice(Math.max(0,sel-4),sel+5):S.prog):{root:parseInt(S.key),minor:S.key.endsWith('m')};
+
+/* fretboard */
+const FR=15,fb=$('fbi'),count=()=>held.filter(f=>f>=0).length,DOT=[3,5,7,9,12,15];
+fb.innerHTML=[5,4,3,2,1,0].map(st=>[...Array(FR+1).keys()].map(f=>`<button data-s="${st}" data-f="${f}" style="--g:${1+(5-st)*.5}px"></button>`).join('')).join('')+[...Array(FR+1).keys()].map(f=>`<u class="${DOT.includes(f)?'dot':''}">${f||''}</u>`).join('');
+function drawKeys(){const k=key(),h=count(),g=h?held:shown;for(const b of fb.children){if(b.tagName!=='BUTTON')continue;const s=+b.dataset.s,f=+b.dataset.f,on=g[s]===f,mute=!f&&g[s]<0;b.className=(f?'':'o')+(on?(pre&&!h?' pre':' on'):mute?' mute':'');b.innerHTML=on?`<i>${J.pc((J.OPEN[s]+f)%12,k)}</i>`:mute?'<i>×</i>':'';b.setAttribute('aria-label',`String ${6-s}, ${f?'fret '+f:'open'}, ${J.pc((J.OPEN[s]+f)%12,k)}`);b.setAttribute('aria-pressed',on)}
+ $('addheld').disabled=h<3;$('addheld').style.opacity=h<3?.45:1}
+function reveal(){const p=shown.filter(f=>f>0);if(p.length&&!count()){const w=fb.scrollWidth/16;$('fb').scrollLeft=Math.max(0,(Math.min(...p)-1)*w-8)}}
+function diagram(g){const p=g.filter(f=>f>0),hi=Math.max(...p,0),lo=hi<=4?1:Math.min(...p),n=Math.max(4,hi-lo+1),X=s=>20+s*13,Y=f=>16+(f-lo+.5)*17,ln=(a,b,c,d,w)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="currentColor" stroke-width="${w}"/>`;
+ let o='';for(let i=0;i<=n;i++)o+=ln(20,16+i*17,85,16+i*17,!i&&lo===1?4:1);for(let s=0;s<6;s++){o+=ln(X(s),16,X(s),16+n*17,1);const f=g[s];o+=f>0?`<circle cx="${X(s)}" cy="${Y(f)}" r="5.8" fill="var(--blue)"/>`:`<text x="${X(s)}" y="11" font-size="12" text-anchor="middle" fill="currentColor">${f?'×':'○'}</text>`}
+ if(lo>1)o+=`<text x="14" y="${Y(lo)+4}" font-size="12" font-weight="700" text-anchor="end" fill="currentColor">${lo}</text>`;
+ return `<svg viewBox="0 0 94 ${20+n*17}" role="img" aria-label="Grip, low to high: ${g.map(f=>f<0?'x':f).join(' ')}">${o}</svg>`}
+
+/* sound */
+let ac,quiet=0,timer=[];const audio=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume();return ac};
+let voices=[];const pluck={};
+// Karplus-Strong string: a burst of noise in a loop that slowly loses its highs
+function string(m){const a=audio();if(pluck[m])return pluck[m];const sr=a.sampleRate,f=440*2**((m-69)/12),P=sr/f-.5,n=Math.floor(P),fr=P-n,len=sr*2.4|0,b=a.createBuffer(1,len,sr),y=b.getChannelData(0),ex=new Float32Array(n+1);let l=0;for(let i=0;i<=n;i++)ex[i]=l+=.45*(Math.random()*2-1-l);const pick=Math.round(n*.18);
+ for(let i=0;i<len;i++){let v=i<=n?ex[i]-(i>=pick?ex[i-pick]:0):0;if(i>n+2){const d=j=>y[i-n-j]||0,x0=d(0)*(1-fr)+d(1)*fr,x1=d(1)*(1-fr)+d(2)*fr;v+=.4985*(x0+x1)}y[i]=v}
+ let mx=0;for(const v of y)mx=Math.max(mx,Math.abs(v));for(let i=0;i<len;i++)y[i]/=mx;return pluck[m]=b}
+function tone(ms,at=0,len=2){const a=audio(),t=a.currentTime+.03+at;ms.forEach((m,i)=>{const o=a.createBufferSource(),g=a.createGain(),s=t+i*.016;o.buffer=string(m);g.gain.setValueAtTime(.2,s);g.gain.setValueAtTime(.2,Math.max(s,t+len-.12));g.gain.linearRampToValueAtTime(0,t+len);o.connect(g).connect(a.destination);o.start(s);o.stop(t+len+.05);voices.push(o)});
+ quiet=Math.max(quiet,performance.now()+(at+len+.5)*1000)}
+function stop(){timer.forEach(clearTimeout);timer=[];voices.forEach(o=>{try{o.stop()}catch{}});voices=[];$('play').textContent='Play'}
+
+/* drawing */
+const voicings=p=>{let v;return p.map((c,i)=>v=c.g||J.grip(c,v))};
+function head(c,as){$('chord').textContent=c?J.name(c,key(),true):'–';$('role').textContent=c?`${J.roman(c,key())} in ${J.keyName(key())}`:'Play or tap a chord to begin';
+ $('alts').innerHTML=as&&as.length?'<span>Or:</span>'+as.map((a,i)=>`<button data-a="${i}">${esc(J.name(a,key(),true))}</button>`).join(''):''}
+function draw(){const k=key(),p=upto(),c=p[p.length-1];
+ $('key').options[0].textContent=`Auto: ${J.keyName(J.findKey(S.prog))}`;
+ pre=false;shown=c&&!count()?voicings(p).pop():NONE();if(!count())head(c,alts);
+ $('sample').hidden=!S.sample;
+ $('chips').innerHTML=S.prog.length?S.prog.map((x,i)=>`<button data-i="${i}" class="${i===cur()?'sel':''}">${esc(J.name(x,k,true))}<small>${esc(J.roman(x,k))}${x.t!=null?' · '+Math.floor(x.t/60)+':'+String(Math.floor(x.t%60)).padStart(2,'0'):''}</small></button>`).join(''):'<p>Nothing yet. Play a chord, or type a few.</p>';
+ nexts=J.suggest(p,k);$('nh').textContent=c?`After ${J.name(c,k)}, play`:'Start with';
+ $('next').innerHTML=nexts.map((s,i)=>{const n=J.suggest([...p,s],k)[0];const g=J.grip(s,p.length?voicings(p).pop():null);s.g=g;return `<article><b>${esc(J.name(s,k))}</b><span class="t">${esc(J.roman(s,k))} · ${TAG[s.tag]}</span><div class="row"><button data-h="${i}" aria-label="Hear ${esc(J.name(s,k))}">Hear</button><button class="add" data-n="${i}" aria-label="Add ${esc(J.name(s,k))}">Add</button></div><div class="g">${diagram(g)}<p>${esc(s.why)} <span class="t">Then try ${esc(J.name(n,k))}.</span></p></div></article>`}).join('');
+ drawKeys();reveal();save()}
+let nexts=[];
+function push(c,as){if(S.sample){S.prog=[];S.sample=false}if(sel>=0&&sel<S.prog.length-1)S.prog=S.prog.slice(0,sel+1);sel=-1;S.prog.push({root:c.root,q:c.q,bass:c.bass??c.root,...(c.g?{g:c.g}:{})});alts=as||[];held=NONE();draw()}
+function readHeld(){const n=count();if(n<3){head(null);$('role').textContent=n?'Keep going: three notes or more':'Play or tap a chord to begin';if(!n)draw();else drawKeys();return}
+ const r=J.fromNotes(J.midi(held),S.rootless);heldRes=r;head(r[0],r.slice(1));drawKeys()}
+let heldRes=[];
+
+/* events */
+fb.onclick=e=>{const b=e.target.closest('button');if(!b)return;const st=+b.dataset.s,f=+b.dataset.f;if(held[st]===f)held[st]=-1;else{held[st]=f;tone([J.OPEN[st]+f],0,1.4)}readHeld()};
+$('addheld').onclick=()=>{if(count()>2){tone(J.midi(held));push({...heldRes[0],g:held.slice()},heldRes.slice(1))}};
+$('clearheld').onclick=()=>{held=NONE();draw()};
+$('grip').onclick=()=>{const c=S.prog[cur()];if(!c)return;held=NONE();const now=voicings(upto()).pop().join(),l=J.grips(c).slice().sort((a,b)=>a.cost-b.cost);
+ const pick=[];for(const g of l)if(!pick.some(p=>Math.abs(p.pos-g.pos)<2&&p.frets.findIndex(f=>f>=0)===g.frets.findIndex(f=>f>=0)))pick.push(g);pick.sort((a,b)=>a.pos-b.pos);if(!pick.length)return;
+ const i=pick.findIndex(g=>g.frets.join()===now);c.g=pick[(i+1)%pick.length].frets.slice();if(c.g.join()===now)return;tone(J.midi(c.g));draw()};
+$('rootless').onchange=e=>{S.rootless=e.target.checked;save();if(count())readHeld()};
+$('alts').onclick=e=>{const i=e.target.dataset.a;if(i==null)return;
+ if(count()){const x=heldRes.splice(+i+1,1)[0];heldRes.unshift(x);head(x,heldRes.slice(1));return}
+ const old=S.prog[cur()],a=alts[i];alts=alts.map((x,j)=>j==i?old:x);S.prog[cur()]={root:a.root,q:a.q,bass:a.bass,t:old.t,...(old.g?{g:old.g}:{})};draw()};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;sel=+b.dataset.i;alts=[];held=NONE();const c=S.prog[sel];if(c.t!=null&&!$('media').hidden)$('vid').currentTime=c.t+.05;else tone(J.midi(voicings(upto()).pop()));draw()};
+$('next').onclick=e=>{const h=e.target.dataset.h,n=e.target.dataset.n;if(h==null&&n==null)return;const s=nexts[h??n],v=s.g;tone(J.midi(v));
+ if(n!=null){if(S.sample)S.sample=false;push(s)}else{held=NONE();shown=v;pre=true;drawKeys();reveal()}};
+$('play').onclick=()=>{if(timer.length){stop();draw();return}held=NONE();alts=[];const vs=voicings(S.prog),st=1.3;if(!vs.length)return;$('play').textContent='Stop';vs.forEach((v,i)=>{tone(J.midi(v),i*st,st*1.1);timer.push(setTimeout(()=>{sel=i;draw()},i*st*1000))});timer.push(setTimeout(()=>{stop();sel=-1;draw()},vs.length*st*1000+300))};
+$('undo').onclick=()=>{stop();S.prog.pop();S.sample=false;sel=-1;alts=[];draw()};
+$('clear').onclick=()=>{stop();S.prog=[];S.sample=false;sel=-1;alts=[];held=NONE();$('vid').pause();$('media').hidden=true;draw()};
+$('copy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(S.prog.map(c=>J.name(c,key(),true)).join(' | '));b.textContent='Copied'}catch{b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy',1400)};
+$('form').onsubmit=e=>{e.preventDefault();const w=$('txt').value.split(/[\s|,]+/).filter(Boolean),bad=[];w.forEach(x=>{const c=J.parse(x);c?push(c):bad.push(x)});$('txt').value=bad.join(' ');$('msg').textContent=bad.length?`I can't read: ${bad.join(', ')}`:''};
+$('key').innerHTML='<option value="auto">Auto</option>'+[0,1].map(m=>[...Array(12).keys()].map(r=>`<option value="${r}${m?'m':''}">${J.keyName({root:r,minor:!!m})}</option>`).join('')).join('');
+$('key').onchange=e=>{S.key=e.target.value;draw()};
+
+/* microphone and camera: a chord counts once it has held steady for about half a second */
+function liveOff(m){if(live){clearInterval(live.iv);live.src.disconnect();if(live.rec&&live.rec.state!=='inactive')live.rec.stop();live.stream.getTracks().forEach(t=>t.stop());if(live.rec)$('vid').srcObject=null;live=null}$('mic').textContent='Listen';$('cam').textContent='Record video';$('level').hidden=true;if(m!=null)$('msg').textContent=m}
+async function listen(video){if(live)return liveOff(live.rec?'Reading the recording…':'Stopped listening.');stop();const a=audio();
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:video?{facingMode:'user'}:false});
+  const src=a.createMediaStreamSource(stream),an=a.createAnalyser();an.fftSize=J.N;src.connect(an);const buf=new Float32Array(J.N);let hist=[],last='',run=0,done='',tx=0,ty=0;
+  live={stream,src};$('level').hidden=false;$('msg').textContent='Listening. Let each chord ring for about a second.';
+  if(video){const rec=new MediaRecorder(stream),parts=[];rec.ondataavailable=e=>e.data.size&&parts.push(e.data);rec.onstop=()=>read(new Blob(parts,{type:rec.mimeType||'video/mp4'}));rec.start(1000);live.rec=rec;const v=$('vid');v.removeAttribute('src');v.srcObject=stream;v.muted=true;v.controls=false;v.style.height='';$('media').hidden=false;v.play().catch(()=>{});$('cam').textContent='Stop and analyse'}else $('mic').textContent='Stop listening';
+  live.iv=setInterval(()=>{if(performance.now()<quiet){hist=[];run=0;return}an.getFloatTimeDomainData(buf);
+   const r=J.notes(buf,0,a.sampleRate,J.tuneOf(tx,ty));$('level').firstElementChild.style.width=Math.min(100,r.rms*500)+'%';
+   if(r.mag){const v=J.tuningVector(r.mag,a.sampleRate);tx=tx*.97+v[0];ty=ty*.97+v[1]}
+   if(r.notes.length<2){hist=[];run=0;if(r.rms<.004)done='';return}
+   const x=J.toChroma(r.notes);hist.push(x);if(hist.length>3)hist.shift();
+   const c=new Float32Array(12);hist.forEach(h=>h.chroma.forEach((v,i)=>c[i]+=v/hist.length));if(c.filter(v=>v>.35).length<3)return;
+   const res=J.identify(c,x.bass,S.rootless),id=res[0].root+res[0].q;
+   if(id===last)run++;else{last=id;run=1}
+   if(run>=4&&id!==done&&res[0].score>1.2){done=id;push(res[0],res.slice(1))}
+  },110)}
+ catch(e){liveOff(e.name==='NotFoundError'?'No microphone or camera found.':"The microphone or camera isn't available here. Allow access in the browser and try again, or record yourself and use Open audio or video.")}}
+$('mic').onclick=()=>listen(false);$('cam').onclick=()=>listen(true);
+
+/* recordings */
+let url;
+$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){liveOff();read(f)}};
+async function read(f){stop();const v=$('vid');v.srcObject=null;v.muted=false;v.controls=true;if(url)URL.revokeObjectURL(url);v.src=url=URL.createObjectURL(f);v.style.height=f.type.startsWith('video')?'':'54px';$('media').hidden=false;$('msg').textContent='Reading the recording…';
+ try{const d=await audio().decodeAudioData(await f.arrayBuffer()),n=Math.min(d.length,d.sampleRate*600),b=new Float32Array(n);for(let c=0;c<d.numberOfChannels;c++){const x=d.getChannelData(c);for(let i=0;i<n;i++)b[i]+=x[i]/d.numberOfChannels}
+  let pk=0;for(const v of b)if(Math.abs(v)>pk)pk=Math.abs(v);if(pk>0)for(let i=0;i<n;i++)b[i]*=.7/pk;
+  const out=await J.transcribe(b,d.sampleRate,S.rootless,p=>$('msg').textContent=`Finding chords: ${Math.round(p*100)}%`);
+  if(!out.length){$('msg').textContent='No clear chords in that recording. Solo guitar close to the mic works best.';return}
+  S.prog=out;S.sample=false;sel=0;alts=[];held=NONE();
+  $('msg').textContent=`Found ${out.length} chord${out.length>1?'s':''}${d.duration>600?' in the first 10 minutes':''}. Press play on the recording to follow along.`;draw()}
+ catch(err){$('msg').textContent="This browser can't read the sound in that file. Try MP4, MP3 or WAV."}}
+$('vid').ontimeupdate=()=>{const t=$('vid').currentTime;let i=-1;S.prog.forEach((c,j)=>{if(c.t!=null&&c.t<=t)i=j});if(i>=0&&i!==sel&&!$('vid').paused){sel=i;alts=[];held=NONE();draw()}};
+
+function start(d){if(!valid(d))try{d=JSON.parse(localStorage.getItem(STORE))}catch{}if(valid(d))S={...S,...d};S.prog.forEach(c=>delete c.t);$('key').value=S.key;$('rootless').checked=!!S.rootless;draw();}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);draw();hot?.ready?hot.ready(start):start(hot?.data);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}</script></body></html>

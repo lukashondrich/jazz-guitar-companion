@@ -37,7 +37,7 @@ label.file input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;p
 #calb{display:flex;gap:4px;margin:14px 0}#calb i{flex:1;height:10px;background:var(--bg)}#calb .y{background:var(--ink)}#calb .c{background:var(--blue)}#calr table{border-collapse:collapse;margin:12px 0}#calr td,#calr th{padding:5px 18px 5px 0;text-align:left}
 </style>
 <section class="band" id="cal" hidden><div class="row head"><h2>Calibrate to your guitar</h2><button id="calx">Close</button></div>
- <div id="calb"></div><div id="cals"><div id="calg"></div><div><div class="big" id="caln"></div><p id="calm" role="status"></p></div></div>
+ <div id="calb"></div><div id="cals"><div id="calg"></div><div><div class="big" id="caln"></div><p id="calf" style="font-weight:800;margin:4px 0"></p><p id="calm" role="status"></p></div></div>
  <div class="row" id="calc"><button id="calkeep" hidden>Keep it anyway</button><button id="calskip">Skip</button><button id="calback">Redo last</button></div>
  <div id="calr" hidden></div></section>
 <style>
@@ -65,11 +65,11 @@ label.file input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;p
 <style>
 #next{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:0 36px;margin-top:12px}
 #next article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:16px 0;border-top:2px solid var(--ink)}
-#next b{font-size:32px;line-height:1.1;font-weight:900;font-stretch:85%}#next p{grid-column:1/-1}#next .g{display:flex;gap:14px;align-items:center;grid-column:1/-1;margin-top:6px}#next svg{width:92px;flex:none}#next p{flex:1}#next .t{color:var(--dim);font-size:15px}#next .row{grid-row:1/3;grid-column:2;flex-wrap:nowrap;align-self:start}
+#next b{font-size:32px;line-height:1.1;font-weight:900;font-stretch:85%}#next p{grid-column:1/-1}#next .g{display:flex;gap:14px;align-items:center;grid-column:1/-1;margin-top:6px}#next svg{width:112px;flex:none}#next p{flex:1}#next .t{color:var(--dim);font-size:15px}#next .row{grid-row:1/3;grid-column:2;flex-wrap:nowrap;align-self:start}
 #next .add{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#15100f)}
 </style>
 <section class="band"><h2 id="nh">Play next</h2><div id="next"></div></section>
-<script src="engine.js?v=3"></script>
+<script src="engine.js?v=4"></script>
 <script>{
 const J=Jazz,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const TAG={home:'Resolves',move:'Moves on',color:'Adds colour',out:'Leaves the key'},STORE='jazz-guitar-companion';
@@ -87,10 +87,10 @@ fb.innerHTML=[5,4,3,2,1,0].map(st=>[...Array(FR+1).keys()].map(f=>`<button data-
 function drawKeys(){const k=key(),h=count(),g=h?held:shown;for(const b of fb.children){if(b.tagName!=='BUTTON')continue;const s=+b.dataset.s,f=+b.dataset.f,on=g[s]===f,mute=!f&&g[s]<0;b.className=(f?'':'o')+(on?(pre&&!h?' pre':' on'):mute?' mute':'');b.innerHTML=on?`<i>${J.pc((J.OPEN[s]+f)%12,k)}</i>`:mute?'<i>×</i>':'';b.setAttribute('aria-label',`String ${6-s}, ${f?'fret '+f:'open'}, ${J.pc((J.OPEN[s]+f)%12,k)}`);b.setAttribute('aria-pressed',on)}
  $('addheld').disabled=h<3;$('addheld').style.opacity=h<3?.45:1}
 function reveal(){const p=shown.filter(f=>f>0);if(p.length&&!count()){const w=fb.scrollWidth/16;$('fb').scrollLeft=Math.max(0,(Math.min(...p)-1)*w-8)}}
-function diagram(g){const p=g.filter(f=>f>0),hi=Math.max(...p,0),lo=hi<=4?1:Math.min(...p),n=Math.max(4,hi-lo+1),X=s=>20+s*13,Y=f=>16+(f-lo+.5)*17,ln=(a,b,c,d,w)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="currentColor" stroke-width="${w}"/>`;
- let o='';for(let i=0;i<=n;i++)o+=ln(20,16+i*17,85,16+i*17,!i&&lo===1?4:1);for(let s=0;s<6;s++){o+=ln(X(s),16,X(s),16+n*17,1);const f=g[s];o+=f>0?`<circle cx="${X(s)}" cy="${Y(f)}" r="5.8" fill="var(--blue)"/>`:`<text x="${X(s)}" y="11" font-size="12" text-anchor="middle" fill="currentColor">${f?'×':'○'}</text>`}
- if(lo>1)o+=`<text x="14" y="${Y(lo)+4}" font-size="12" font-weight="700" text-anchor="end" fill="currentColor">${lo}</text>`;
- return `<svg viewBox="0 0 94 ${20+n*17}" role="img" aria-label="Grip, low to high: ${g.map(f=>f<0?'x':f).join(' ')}">${o}</svg>`}
+function diagram(g){const p=g.filter(f=>f>0),hi=Math.max(...p,0),lo=hi<=4?1:Math.min(...p),n=Math.max(4,hi-lo+1),X=s=>30+s*14,Y=f=>17+(f-lo+.5)*18,ln=(a,b,c,d,w)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="currentColor" stroke-width="${w}"/>`;
+ let o='';for(let i=0;i<=n;i++)o+=ln(30,17+i*18,100,17+i*18,!i&&lo===1?4:1);for(let s=0;s<6;s++){o+=ln(X(s),17,X(s),17+n*18,1);const f=g[s];o+=f>0?`<circle cx="${X(s)}" cy="${Y(f)}" r="6.9" fill="var(--blue)"/><text x="${X(s)}" y="${Y(f)+3.6}" font-size="10" font-weight="800" text-anchor="middle" fill="light-dark(#fff,#15100f)">${f}</text>`:`<text x="${X(s)}" y="11" font-size="12" text-anchor="middle" fill="currentColor">${f?'×':'○'}</text>`}
+ if(lo>1)o+=`<text x="21" y="${Y(lo)+4}" font-size="12" font-weight="800" text-anchor="end" fill="currentColor">${lo}fr</text>`;
+ return `<svg viewBox="0 0 110 ${21+n*18}" role="img" aria-label="Grip, low to high: ${g.map(f=>f<0?'x':f).join(' ')}">${o}</svg>`}
 
 /* sound */
 let ac,quiet=0,timer=[];const audio=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume();return ac};
@@ -160,9 +160,9 @@ async function listen(video){calOff();$('cal').hidden=true;if(live)return liveOf
 $('mic').onclick=()=>listen(false);$('cam').onclick=()=>listen(true);
 
 /* calibration: we name the grip, you strum it, so the true notes are known */
-const CAL=STORE+'-model',L=J.LESSONS;let cal=null;
+const CAL=STORE+'-model2',L=J.LESSONS;let cal=null;
 function calSay(m){$('calm').textContent=m}
-function calDraw(){const [n,g]=L[cal.i];$('caln').textContent=n;$('calg').innerHTML=diagram(g);$('calb').innerHTML=L.map((_,i)=>`<i class="${i===cal.i?'c':cal.got[i]?'y':''}"></i>`).join('');$('calkeep').hidden=true;$('calback').hidden=!cal.i;$('calback').textContent='Redo last'}
+function calDraw(){const [n,g]=L[cal.i];$('caln').textContent=n;$('calg').innerHTML=diagram(g);const lo=Math.min(...g.filter(f=>f>0)),hi=Math.max(...g);$('calf').textContent=hi>4?`Up the neck: lowest finger on fret ${lo}`:g.includes(0)?'Open position':`Lowest finger on fret ${lo}`;$('calb').innerHTML=L.map((_,i)=>`<i class="${i===cal.i?'c':cal.got[i]?'y':''}"></i>`).join('');$('calkeep').hidden=true;$('calback').hidden=!cal.i;$('calback').textContent='Redo last'}
 function calStep(d){cal.i+=d;cal.cap=null;cal.pend=null;if(cal.i>=L.length)return calDone();calDraw();calSay('Strum once and let it ring.')}
 function calOff(){if(cal){clearInterval(cal.iv);cal.stream.getTracks().forEach(t=>t.stop());cal.src.disconnect();cal=null}}
 $('calx').onclick=()=>{calOff();$('cal').hidden=true};
@@ -177,23 +177,27 @@ $('calib').onclick=async()=>{liveOff('');stop();calOff();const a=audio();
    // loudness of the newest 90 ms, compared with what was ringing before
    let e=0;const m=sr*.09|0;for(let i=J.N-m;i<J.N;i++)e+=buf[i]*buf[i];const v=Math.sqrt(e/m),f=cal.floor;
    if(!cal.cap){const hit=f!==null&&now>cal.rest&&v>f*2.2&&v>.0004;cal.floor=f===null?v:v<f?v:f*.9+v*.1;if(hit){cal.cap={t:now,bufs:[]};calSay('Listening…')}return}
-   const c=cal.cap;if(now-c.t<450+c.bufs.length*260)return;c.bufs.push(buf.slice());if(c.bufs.length<4)return;
-   cal.cap=null;cal.floor=v;cal.rest=now+300;const want=J.midi(L[cal.i][1]),pc=new Set(want.map(x=>x%12));J.setModel(null);
-   let on=0,all=0,ton=0;for(const b of c.bufs){const r=J.notes(b,0,sr);if(r.notes.length)ton++;for(const n of r.notes){all+=n.s;if(pc.has(n.midi%12))on+=n.s}}J.setModel(model);
-   if(ton<3)return calSay("That was too faint or too short. Move closer and strum again.");
-   if(on/all<.55&&cal.warned!==cal.i){cal.warned=cal.i;cal.pend=c.bufs;$('calkeep').hidden=false;return calSay("That sounded different from this grip. Check your fingers and strum again, or keep it if you're sure.")}
-   cal.got[cal.i]=c.bufs;calSay('Got it.');calStep(1);if(cal)calSay('Got it. Next one: strum once and let it ring.')
+   const c=cal.cap;if(now-c.t<620+c.bufs.length*260)return;c.bufs.push(buf.slice());if(c.bufs.length<4)return;
+   cal.cap=null;cal.floor=v;cal.rest=now+300;const want=J.midi(L[cal.i][1]);
+   let x=0,y=0;for(const b of c.bufs){const t=J.tuningVector(J.spectrum(b,0),sr),n=Math.hypot(...t)||1;x+=t[0]/n;y+=t[1]/n}
+   const good=[],fr=[];for(const b of c.bufs){const A=J.notes(b,0,sr,J.tuneOf(x,y)).A;if(A&&J.clutter(A)<.09){good.push(b);fr.push(A)}}
+   if(good.length<2)return calSay("I couldn't hear that clearly. Let it ring, keep the room quiet and strum again.");
+   const at=J.placed(fr,want),sh=at.shift,name=L[cal.i][0],again=cal.warned===cal.i;
+   if(sh||at.fit<.45){cal.warned=cal.i;cal.pend={bufs:good,midis:want.map(m=>m+sh)};$('calkeep').hidden=false;
+    if(sh){const h=J.name(J.fromNotes(cal.pend.midis)[0],{root:0});$('calkeep').textContent=`Use it as ${h}`;return calSay(`That sounds like ${h}: ${Math.abs(sh)} fret${Math.abs(sh)>1?'s':''} too ${sh<0?'low':'high'} for ${name}. Check the fret numbers on the dots and strum again.`)}
+    $('calkeep').textContent='Keep it anyway';return calSay(again?"Still different from this grip. Try once more, keep it, or skip this one.":"That sounded different from this grip. Check your fingers and strum again.")}
+   cal.got[cal.i]={bufs:good,midis:want};calStep(1);if(cal)calSay('Got it. Next one: strum once and let it ring.')
   },60)}
  catch(e){$('msg').textContent="Calibration needs the microphone. Allow access in the browser and try again."}};
 let model=null;
 function calDone(){const sr=ac.sampleRate,got=cal.got;calOff();$('cals').hidden=$('calc').hidden=true;$('calb').innerHTML='';const R=$('calr');R.hidden=false;R.textContent='Working it out…';
  setTimeout(()=>{const use=L.map((l,i)=>[l,got[i]]).filter(x=>x[1]);if(use.length<8){R.innerHTML='<p>I need at least 8 of the 16 chords. Tap Calibrate to try again.</p>';return}
-  let x=0,y=0;use.forEach(u=>u[1].forEach(b=>{const v=J.tuningVector(J.spectrum(b,0),sr),n=Math.hypot(...v)||1;x+=v[0]/n;y+=v[1]/n}));const tune=J.tuneOf(x,y);
-  const smp=use.map(([l,bs])=>({name:l[0],midis:J.midi(l[1]),frames:bs.map(b=>J.notes(b,0,sr,tune).A).filter(Boolean)})).filter(s=>s.frames.length),r=J.calibrate(smp);
+  let x=0,y=0;use.forEach(u=>u[1].bufs.forEach(b=>{const v=J.tuningVector(J.spectrum(b,0),sr),n=Math.hypot(...v)||1;x+=v[0]/n;y+=v[1]/n}));const tune=J.tuneOf(x,y);
+  const smp=use.map(([l,g])=>({name:l[0],midis:g.midis,frames:g.bufs.map(b=>J.notes(b,0,sr,tune).A).filter(Boolean)})).filter(s=>s.frames.length),r=J.calibrate(smp);
   if(r.model){model=r.model;J.setModel(model);try{localStorage.setItem(CAL,JSON.stringify(model))}catch{}}
   const K={root:0},nm=c=>esc(J.name(c,K)),bad=r.rows.filter(w=>w.after.root!==w.ref.root||w.after.q!==w.ref.q),cents=Math.round(tune*100);
   R.innerHTML=`<p style="font-size:22px;font-weight:800">${r.model?`Recognised ${r.before} of ${r.n} before, ${r.after} of ${r.n} now.`:`Recognised ${r.before} of ${r.n}. Calibration found nothing better, so the standard settings stay.`}</p><p>Your guitar is ${Math.abs(cents)<4?'in tune with A=440':Math.abs(cents)+' cents '+(cents>0?'sharp':'flat')}. ${r.model?'These settings are saved on this device.':''}</p>${bad.length?`<table><tr><th>You played</th><th>I heard</th></tr>${bad.map(w=>`<tr><td>${nm(w.ref)}</td><td>${nm(w.after)}</td></tr>`).join('')}</table>`:''}<div class="row"><button id="calcopy">Copy data for Claude</button><button id="calreset">Use standard settings</button></div>`;
-  const data='JGC1 '+JSON.stringify({sr,tune:+tune.toFixed(3),ua:navigator.userAgent.slice(0,120),model:r.model,score:[r.before,r.after,r.n],s:smp.map(s=>({n:s.name,m:s.midis,f:s.frames.slice(0,3).map(A=>{const k=Math.max(...A);return[...A].slice(38).map(v=>Math.round(v/k*999)).join(' ')})}))});
+  const data='JGC2 '+JSON.stringify({sr,tune:+tune.toFixed(3),ua:navigator.userAgent.slice(0,120),model:r.model,score:[r.before,r.after,r.n],s:smp.map(s=>({n:s.name,m:s.midis,f:s.frames.slice(0,3).map(A=>{const k=Math.max(...A);return[...A].slice(38).map(v=>Math.round(v/k*999)).join(' ')})}))});
   $('calcopy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(data);b.textContent='Copied. Paste it into the chat'}catch{const t=document.createElement('textarea');t.value=data;t.rows=5;t.style.width='100%';t.setAttribute('aria-label','Calibration data');R.append(t);t.select();b.textContent='Copy the text below'}};
   $('calreset').onclick=e=>{model=null;J.setModel(null);try{localStorage.removeItem(CAL)}catch{}e.target.textContent='Standard settings on'};
  },50)}

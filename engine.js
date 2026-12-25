@@ -98,7 +98,8 @@
     return m;
   }
   const LO = 38, HI = 88; // drop D up to the 24th fret
-  const P = { pow: .6, dec: .8, l1: .2, th: .3, gain: 1.3, cp: 1, bass: .3 };
+  // tuned on a real guitar recorded with a phone, together with simulated ones
+  const P = { pow: .5, dec: .75, l1: .2, th: .15, gain: 1.3, cp: 1, bass: .3 };
   // What calibration learns: hw, how strong each overtone is; eq, how the mic and guitar colour each register.
   const HN = 14, KN = 15, TOP = HI + 46;
   let model = null, D0 = null;
@@ -228,6 +229,15 @@
   /* ---------- calibration ---------- */
   // The player strums grips we name, so the true notes are known and the mapping can be learned backwards.
   const LESSONS = [['Em', [0, 2, 2, 0, 0, 0]], ['C', [-1, 3, 2, 0, 1, 0]], ['G', [3, 2, 0, 0, 0, 3]], ['Am', [-1, 0, 2, 2, 1, 0]], ['D', [-1, -1, 0, 2, 3, 2]], ['Am7', [5, -1, 5, 5, 5, -1]], ['D7', [-1, 5, 4, 5, 3, -1]], ['G7', [3, -1, 3, 4, 3, -1]], ['Cmaj7', [-1, 3, 5, 4, 5, -1]], ['Dm7', [-1, 5, 7, 5, 6, 5]], ['Bm7♭5', [-1, 2, 3, 2, 3, -1]], ['F♯dim7', [2, -1, 1, 2, 1, -1]], ['C9', [-1, 3, 2, 3, 3, -1]], ['G13', [3, -1, 3, 4, 5, -1]], ['Dm9', [-1, 5, 3, 5, 5, -1]], ['Fmaj7', [-1, 8, 10, 9, 10, 8]]];
+  // Compare what was played with the grip we asked for, also moved up or down the neck.
+  function placed(frames, midis) {
+    const fit = sh => { const v = new Float32Array(TOP); for (const m of midis) for (let h = 0; h < 8; h++) { const k = m + sh + OFF[h]; if (k >= LO && k < TOP) v[k] = Math.max(v[k], .75 ** h); }
+      let t = 0; for (const A of frames) { const y = squash(A); let a = 0, b = 0, c = 0; for (let i = LO; i < TOP; i++) { a += y[i] * v[i]; b += y[i] * y[i]; c += v[i] * v[i]; } t += a / Math.sqrt(b * c); } return t / frames.length; };
+    let best = 0, bv = fit(0); const zero = bv; for (let sh = -7; sh <= 5; sh++) { const f = fit(sh); if (f > bv) { bv = f; best = sh; } }
+    return { shift: bv - zero > .08 ? best : 0, fit: bv };
+  }
+  // How much sound lies between the notes: near 0 for a ringing guitar, high for noise or talking.
+  const clutter = A => { const v = squash(A).slice(40, 100).sort(); return v[30] ** (1 / P.pow); };
   // samples: [{ midis, frames: [A, ...] }]
   const C = { it: 40, lh: 1, le: .1, sm: .3, ph: 1, first: 12 };
   function learn(samples) {
@@ -264,7 +274,7 @@
     const folds = samples.map((_, i) => learn(samples.filter((_, j) => j !== i))), fd = folds.map(dictOf);
     const val = (js, pen) => js.reduce((a, j) => a + (j.hit ? 1 : 0) + .5 * j.margin, 0) - pen;
     let best = null;
-    for (const th of [.15, .22, .3, .38]) for (const l1 of [.05, .2, .4]) for (const gain of [1, 1.3, 1.7]) {
+    for (const th of [.1, .15, .22, .3]) for (const l1 of [.05, .2, .4]) for (const gain of [1, 1.3, 1.7]) {
       const o = { th, l1, gain }, js = samples.map((s, i) => judge(s.frames, { ...folds[i], ...o }, fd[i], refs[i]));
       const v = val(js, C.ph * (Math.abs(Math.log2(th / P.th)) * 2 + (l1 !== P.l1) + Math.abs(gain - P.gain) * 2)); if (!best || v > best.v) best = { v, o, js };
     }
@@ -477,6 +487,6 @@
     for (const g of grips(c)) { const v = g.cost + Math.abs(g.pos - pp) * (prev ? .55 : .3) + (pt ? Math.abs(g.top - pt) * .22 : 0); if (v < bc) { bc = v; best = g; } }
     return best ? best.frets.slice() : [-1, -1, -1, -1, -1, -1];
   }
-  const E = { C, LESSONS, calibrate, setModel, spectrum, Live, P, OPEN, grips, grip, midi, tuningVector, tuneOf, tuning, Q, N, fam, pcs, pc, name, keyName, roman, parse, findKey, suggest, voice, identify, fromNotes, notes, toChroma, transcribe };
+  const E = { placed, clutter, C, LESSONS, calibrate, setModel, spectrum, Live, P, OPEN, grips, grip, midi, tuningVector, tuneOf, tuning, Q, N, fam, pcs, pc, name, keyName, roman, parse, findKey, suggest, voice, identify, fromNotes, notes, toChroma, transcribe };
   g.Jazz = E; if (typeof module !== 'undefined') module.exports = E;
 })(typeof self !== 'undefined' ? self : globalThis);
